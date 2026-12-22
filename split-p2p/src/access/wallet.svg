@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 540" fill="none">
+  <defs>
+    <linearGradient id="hide" x1="0" y1="0" x2=".95" y2=".85">
+      <stop stop-color="#22866C"/>
+      <stop offset=".5" stop-color="#10604D"/>
+      <stop offset="1" stop-color="#083F35"/>
+    </linearGradient>
+    <linearGradient id="pocket" x1=".1" y1="0" x2=".85" y2="1">
+      <stop stop-color="#229477"/>
+      <stop offset=".6" stop-color="#12705B"/>
+      <stop offset="1" stop-color="#08503F"/>
+    </linearGradient>
+    <linearGradient id="trim" x1=".1" y1="0" x2=".35" y2="1">
+      <stop stop-color="#64B193"/>
+      <stop offset=".6" stop-color="#2A8167"/>
+      <stop offset="1" stop-color="#0A3A30"/>
+    </linearGradient>
+    <linearGradient id="lime" x1=".32" y1="0" x2=".76" y2="1">
+      <stop stop-color="#E6FF9A"/>
+      <stop offset=".5" stop-color="#BBEC69"/>
+      <stop offset="1" stop-color="#91CA59"/>
+    </linearGradient>
+    <linearGradient id="paper" x1=".12" y1="0" x2=".3" y2="1">
+      <stop stop-color="#FFF"/>
+      <stop offset=".48" stop-color="#FFFDF2"/>
+      <stop offset=".78" stop-color="#E2E2C6"/>
+    </linearGradient>
+    <linearGradient id="gold" x1=".18" y1="0" x2=".78" y2="1">
+      <stop stop-color="#FFF3AA"/>
+      <stop offset=".45" stop-color="#FFCD65"/>
+      <stop offset="1" stop-color="#E99B32"/>
+    </linearGradient>
+    <linearGradient id="brass" x1="0" y1="0" x2="1" y2=".85">
+      <stop stop-color="#FFDE81"/>
+      <stop offset=".22" stop-color="#C98929"/>
+      <stop offset=".45" stop-color="#FFDC86"/>
+      <stop offset=".88" stop-color="#D18525"/>
+      <stop offset="1" stop-color="#A86A1F"/>
+    </linearGradient>
+    <filter id="shade" x="-.5" y="-.5" width="2" height="2">
+      <feGaussianBlur stdDeviation="15"/>
+    </filter>
+    <filter id="lift" x="-.3" y="-.35" width="1.6" height="1.8" color-interpolation-filters="sRGB">
+      <feDropShadow dx="-1" dy="8" stdDeviation="7" flood-color="#0B3224" flood-opacity=".2"/>
+    </filter>
+    <filter id="grain">
+      <feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="3" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+    </filter>
+    <clipPath id="card"><rect x="161" y="99" width="282" height="182" rx="22"/></clipPath>
+    <clipPath id="cover"><rect x="122" y="246" width="386" height="209" rx="32"/></clipPath>
+    <path id="arc" d="M140 127c73-4 104 145 173 144 57-1 60-94 152-93"/>
+    <path id="spark" d="M0-29C4-8 7-5 24 0 7 4 4 9 0 29-4 9-7 4-24 0-7-5-4-8 0-29Z"/>
+    <g id="coin">
+      <circle cx="6" cy="7" r="49" fill="url(#brass)"/>
+      <circle r="48" fill="url(#gold)" stroke="#FFEAA4" stroke-width="2"/>
+      <circle r="39" stroke="#FFEB9D" stroke-width="3"/>
+      <circle cy="-1.5" r="39" stroke="#E8A53D" stroke-width="3"/>
+      <path d="M-17 2l11 11L18-12" stroke="#FFE89B" stroke-linecap="round" stroke-linejoin="round" stroke-width="9"/>
+      <path d="M-17 0l11 11L18-14" stroke="#B97021" stroke-linecap="round" stroke-linejoin="round" stroke-width="9"/>
+    </g>
+  </defs>
+  <ellipse cx="331" cy="482" rx="173" ry="17" fill="#103625" opacity=".16" filter="url(#shade)"/>
+  <path d="M116 391C40 397 14 355 80 281S239 151 377 129c148-23 267 5 216 96-22 40-56 62-91 80" stroke="#59A88D" stroke-width="2.5" stroke-dasharray="6 10" stroke-linecap="round"/>
+  <g transform="rotate(-10 320 305)">
+    <!-- The back fold, followed by two loose leaves inside the wallet. -->
+    <path d="M122 238q0-34 37-38l313-28q32-3 32 31v202q0 28-32 28H148q-26 0-26-32Z" fill="#0A382D" stroke="#31785F" stroke-width="6"/>
+    <g transform="rotate(-12 296 221)" filter="url(#lift)">
+      <rect x="161" y="103" width="282" height="182" rx="22" fill="#749F40"/>
+      <rect x="161" y="99" width="282" height="182" rx="22" fill="url(#lime)" stroke="#EAFFB0" stroke-width="2"/>
+      <g clip-path="url(#card)" stroke="#4F9646" stroke-width="1.5" opacity=".53">
+        <use href="#arc"/><use href="#arc" y="6"/><use href="#arc" y="12"/><use href="#arc" y="18"/>
+        <use href="#arc" y="24"/><use href="#arc" y="30"/><use href="#arc" y="36"/><use href="#arc" y="42"/>
+        <use href="#arc" y="48"/><use href="#arc" y="54"/><use href="#arc" y="60"/><use href="#arc" y="66"/>
+      </g>
+      <circle cx="201" cy="135" r="14" fill="#165C43"/>
+      <circle cx="218" cy="135" r="14" fill="#FFFEE4" fill-opacity=".8"/>
+    </g>
+    <g transform="rotate(23 380 221)" filter="url(#lift)">
+      <path d="M274 68l10-8 10 8 10-8 10 8 10-8 10 8 10-8 10 8 10-8 10 8 10-8 10 8 10-8 10 8 10-8 10 8 10-8 10 8 10-8 10 8v218H274Z" fill="url(#paper)" stroke="#DFE5CA" stroke-width="1.5"/>
+      <path d="M295 92h157" stroke="#B5C8B9" stroke-dasharray="6 6" stroke-width="3"/>
+      <circle cx="316" cy="128" r="21" fill="#FFE4B1"/>
+      <circle cx="316" cy="181" r="21" fill="#CBEAD8"/>
+      <g stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M305 118v6q5 8 10 0v-6m-5 0v20m13 0v-20q-5 5-5 13h5" stroke="#8F5E2F"/>
+        <path d="M305 184l3-8h16l3 8m-19-8 4-5h8l4 5m-19 8v6h22v-6m-18 6v2m14-2v2m-13-9h1m10 0h1" stroke="#316C5C"/>
+        <path d="M354 125h82m-82 53h62" stroke="#40735E" stroke-width="7"/>
+        <path d="M354 137h51m-51 53h36" stroke="#BCD4BD" stroke-width="5"/>
+      </g>
+      <path d="M295 216h157" stroke="#B5C8B9" stroke-dasharray="6 6" stroke-width="3"/>
+    </g>
+    <!-- Rounded leather cover and clasp. -->
+    <path d="M120 235q0 9 32 9h332q32 0 32 32v153q0 37-35 37H157q-37 0-37-37Z" fill="#062F27"/>
+    <rect x="122" y="246" width="386" height="209" rx="32" fill="url(#hide)" stroke="url(#trim)" stroke-width="4"/>
+    <g clip-path="url(#cover)">
+      <path d="M90 435q99-131 244-76 120 44 201-50v171H90Z" fill="url(#pocket)"/>
+      <path d="M90 435q99-131 244-76 120 44 201-50" stroke="#61BC99" stroke-width="2" opacity=".55"/>
+      <path d="M90 444q99-131 244-76 120 44 201-50" stroke="#9AC7AA" stroke-width="2" stroke-dasharray="5 5" opacity=".6"/>
+      <rect x="116" y="242" width="400" height="223" filter="url(#grain)" opacity=".13" style="mix-blend-mode:overlay"/>
+    </g>
+    <rect x="132" y="256" width="366" height="189" rx="23" stroke="#A4DAC3" stroke-width="2" stroke-dasharray="5 5" opacity=".56"/>
+    <g transform="translate(155 265) scale(1.04)">
+      <path fill="#D2FA86" d="M11 18h33L25 49H12l13-21H11z"/>
+      <path fill="#FFFDED" d="M47 18h7v10h-2L39 49H28z"/>
+    </g>
+    <g filter="url(#lift)">
+      <path d="M518 306H446a42 42 0 0 0 0 84h72q13 0 13-13v-58q0-13-13-13Z" fill="#063C30"/>
+      <path d="M516 304H444a40 40 0 0 0 0 80h72q13 0 13-13v-54q0-13-13-13Z" fill="url(#pocket)" stroke="url(#trim)" stroke-width="3"/>
+      <path d="M517 313h-73a31 31 0 0 0 0 62h73" stroke="#91CEB2" stroke-width="2" stroke-dasharray="5 5" opacity=".65"/>
+      <circle cx="446" cy="346" r="21" fill="#0C4B39"/>
+      <circle cx="445" cy="344" r="20" fill="url(#brass)"/>
+      <circle cx="444" cy="342" r="16.5" fill="url(#gold)" stroke="#FFE399" stroke-width="2"/>
+    </g>
+  </g>
+  <use href="#coin" transform="translate(103 350) rotate(-21) scale(.91 1.05)"/>
+  <use href="#spark" transform="translate(98 121) rotate(-8)" fill="#45A480"/>
+  <use href="#spark" transform="translate(137 90) scale(.48)" fill="#B5DC64"/>
+  <use href="#spark" transform="translate(552 87) rotate(10) scale(.82)" fill="#EDB450"/>
+  <use href="#spark" transform="translate(563 402) rotate(9) scale(1.15)" fill="#B5DC64"/>
+  <use href="#spark" transform="translate(524 435) scale(.48)" fill="#46A380"/>
+</svg>

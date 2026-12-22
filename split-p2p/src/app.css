@@ -1,0 +1,59 @@
+.workspace{max-width:1120px;margin:auto;padding:env(safe-area-inset-top) 20px calc(100px + env(safe-area-inset-bottom));overflow-wrap:anywhere}
+.workspace .topbar{padding:18px 0 24px;gap:4px}
+.topbar>div{gap:7px}
+.brand,.back,.status,.item{border:0;padding:0;background:none}
+.brand{font-size:21px;letter-spacing:-1.1px;font-weight:850}
+.status{color:var(--green);font-size:12px;gap:5px}
+.back{justify-self:start;color:var(--muted);min-height:30px}
+.workspace nav{position:fixed;z-index:2;bottom:0;left:0;right:0;display:flex;justify-content:space-evenly;gap:3px;background:var(--surface);padding:9px 8px calc(9px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.workspace nav button{flex:1;flex-direction:column;border:0;font-size:11px;gap:4px;padding:7px 0;color:var(--muted)}
+.workspace nav [aria-current]{background:var(--tint);color:var(--green)}
+.screen{align-content:start;gap:21px}
+.avatar{flex-shrink:0;display:grid;place-items:center;color:var(--green);font-size:19px;border:0;background:var(--tint);width:44px;height:44px;padding:0;border-radius:50%}
+.overview{background:var(--dark);border-radius:23px;color:#e3ffed;position:relative;overflow:hidden;isolation:isolate;padding:24px;gap:8px;font-size:14px}
+.overview:after{content:"";position:absolute;z-index:-1;right:-116px;top:-156px;width:310px;height:310px;transform:rotate(32deg);border:1px solid #ceff8224;box-shadow:0 0 0 18px #ceff8209,0 0 0 36px #ceff8209,0 0 0 54px #ceff8209,0 0 0 72px #ceff8209;border-radius:42%}
+.overview .sum{font-weight:750;font-size:clamp(34px,5vw,46px);letter-spacing:-.05em;color:white;line-height:1.25}
+.overview small{letter-spacing:0;color:#b7d3cb}
+.metrics{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid #fff2;margin-top:20px;padding-top:16px}
+.metrics>div:last-child{padding-left:18px;border-left:1px solid #fff2}
+.metrics p{color:#c6ded4;font-size:13px}
+.metrics b{font-size:19px;letter-spacing:-.03em;color:white}
+.metrics>div:first-child b{color:var(--lime)}
+.wrap{flex-wrap:wrap;gap:8px}
+.layout{display:grid;align-items:start;gap:18px}
+.welcome{justify-items:center;text-align:center;padding:36px 22px}
+.welcome p{max-width:340px;font-size:15px}
+.layout .item{justify-content:flex-start;text-align:left;border-radius:0;gap:10px;min-height:50px}
+.item+.item{border-top:1px solid var(--line);padding-top:15px}
+.grow{flex:1;min-width:0}
+.item small{display:block;font-weight:500;margin-top:3px}
+.workspace dialog{width:min(100%,550px);max-width:none;max-height:92dvh;padding:0;position:fixed;border:none;background:var(--surface);color:var(--ink);border-radius:24px 24px 0 0;margin:auto auto 0;overscroll-behavior:contain}
+.workspace dialog::backdrop{background:#071e19a1;backdrop-filter:blur(3px)}
+body:has(dialog[open]){overflow:hidden}
+.sheet{padding:22px 21px calc(28px + env(safe-area-inset-bottom));gap:20px}
+.sheet>*{min-width:0}
+.sheet .card{padding:16px}
+.sheet summary{cursor:pointer;font-weight:700;padding:10px 0}
+.sheet pre{white-space:pre-wrap;font-size:12px}
+.sheet .receipt{max-width:100%;border-radius:16px}
+.statusBox{font-size:14px;color:var(--green);background:var(--tint);padding:14px;border-radius:12px}
+@media(max-width:380px){
+ .workspace{padding-left:13px;padding-right:13px}
+ .brand{font-size:18px;gap:5px}
+ .brand img{width:27px}
+ .status{font-size:11px}
+ .sheet{padding-inline:15px}
+ .metrics b{font-size:16px}
+}
+@media(min-width:600px){.workspace dialog{margin:auto;border-radius:24px}.sheet{padding:28px}}
+@media(min-width:820px){
+ .workspace{display:grid;grid-template-columns:172px minmax(0,1fr);column-gap:42px;padding:10px 32px 48px}
+ .workspace .topbar{grid-column:1/-1;padding-bottom:38px}
+ .workspace nav{position:sticky;top:24px;display:grid;align-self:start;justify-content:stretch;padding:0;gap:7px;background:none;border:0}
+ .workspace nav button{font-size:15px;flex-direction:row;gap:14px;padding:13px 18px;justify-content:start;background:none}
+ .workspace nav button:hover{background:var(--surface)}
+ .workspace nav button[aria-current]{background:var(--tint)}
+ .layout{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+ .overview{padding:28px 32px}
+ .metrics{max-width:500px}
+}

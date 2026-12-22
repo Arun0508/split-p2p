@@ -1,0 +1,275 @@
+.ta-gate {
+  --ta-ground: #f9f9ef;
+  --ta-heading: #103c33;
+  --ta-accent: #0a7957;
+  --ta-under: var(--lime);
+  --ta-stroke: #d4ddcf;
+  --ta-padding: clamp(22px,6vw,96px);
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: max(22px,env(safe-area-inset-top)) max(var(--ta-padding),env(safe-area-inset-right))
+    env(safe-area-inset-bottom) max(var(--ta-padding),env(safe-area-inset-left));
+  background: var(--ta-ground);
+  display: flex;
+  flex-direction: column;
+}
+
+[data-theme=dark] .ta-gate {
+  --ta-ground: var(--bg);
+  --ta-heading: var(--ink);
+  --ta-accent: var(--lime);
+  --ta-under: #308467;
+  --ta-stroke: var(--line);
+}
+
+.ta-gate > * { width: min(100%,1160px); margin-inline: auto }
+.ta-gate h1 { color: var(--ta-heading); outline: none; font-weight: 800 }
+.ta-gate p, .ta-backup p { color: var(--muted); line-height: 1.6 }
+.ta-gate button, .ta-backup button { touch-action: manipulation; transition: background-color .15s }
+.ta-gate svg, .ta-backup svg { flex: none; width: 20px; height: 20px }
+
+.ta-header, .ta-brand, .ta-benefits, .ta-benefits span, .ta-form-nav, .ta-dialog-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.ta-brand { gap: 10px; font-size: 26px; font-weight: 800; color: var(--ta-heading); letter-spacing: -.058em }
+.ta-help { font-size: 14px; color: var(--ta-heading); background: transparent; border-color: var(--ta-stroke); border-radius: 28px }
+.ta-help svg { width: 18px; height: 18px }
+.ta-help:hover:not(:disabled) { background: var(--surface) }
+
+.ta-hero {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  margin-block: auto;
+  padding-block: clamp(32px,6vh,80px);
+}
+.ta-intro { min-width: 0; z-index: 1 }
+.ta-invite {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--green);
+  background: var(--tint);
+  font-size: 13px;
+  font-weight: 750;
+  margin-bottom: 12px;
+  padding: 6px 12px;
+  border-radius: 32px;
+}
+.ta-intro h1 {
+  font-size: clamp(45px,6.12vw,80px);
+  letter-spacing: -.068em;
+  line-height: 1.075;
+}
+.ta-intro h1 > span { color: var(--ta-accent) }
+.ta-swish { position: relative }
+.ta-swish svg {
+  position: absolute;
+  left: 0;
+  bottom: -.07em;
+  z-index: -1;
+  width: 103%;
+  height: .22em;
+  fill: var(--ta-under);
+}
+.ta-intro p {
+  max-width: 23em;
+  margin: 1.45em 0 1.8em;
+  font-size: clamp(17px,1.55vw,21px);
+  font-weight: 500;
+  letter-spacing: -.018em;
+}
+.ta-art { width: 105%; height: auto; max-height: 62vh; justify-self: center; object-fit: contain }
+.ta-actions { display: flex; flex-wrap: wrap; gap: 14px }
+.ta-actions button, button.ta-primary { min-height: 55px; gap: 12px; padding: 13px 24px; font-weight: 800; font-size: 16px; border-radius: 16px }
+.ta-actions button:not(.ta-primary) { color: var(--ta-heading); background: transparent; border-color: var(--ta-stroke) }
+.ta-actions button:not(.ta-primary):hover { background: var(--surface) }
+button.ta-primary {
+  color: white;
+  background: var(--dark);
+  border-color: transparent;
+  box-shadow: 0 5px 12px #103c3314;
+}
+button.ta-primary:hover:not(:disabled) { background: #175644 }
+.ta-actions .ta-primary { min-width: 185px }
+.ta-primary svg { color: var(--lime) }
+[data-theme=dark] button.ta-primary { color: #103c33; background: var(--lime) }
+[data-theme=dark] .ta-primary svg { color: inherit }
+.ta-benefits {
+  justify-content: center;
+  gap: clamp(24px,5vw,84px);
+  padding-block: 24px 30px;
+  border-top: 1px solid var(--ta-stroke);
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--muted);
+}
+.ta-benefits span { gap: 8px }
+.ta-benefits svg, .ta-header h3 svg { color: var(--green) }
+
+.ta-gate dialog, .ta-panel {
+  min-width: 0;
+  padding: 30px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 26px;
+  box-shadow: 0 18px 72px #103c330c,0 3px 10px #103c3305;
+}
+.ta-gate dialog {
+  width: min(92%,520px);
+  color: var(--ink);
+  max-height: 88vh;
+  max-height: 88dvh;
+  overscroll-behavior: contain;
+}
+.ta-gate dialog::backdrop { background: #041e18a6; backdrop-filter: blur(3px) }
+.ta-dialog-title { gap: 10px }
+.ta-dialog-title button { width: 44px; padding: 0; border-radius: 50%; flex-shrink: 0 }
+.ta-gate dialog h3 { display: flex; gap: 10px; align-items: center; margin-top: 20px }
+.ta-gate dialog p, .ta-panel h1 + p, .ta-backup h2 + p { margin-top: 8px; font-size: 14px }
+.ta-gate .ta-panel { width: min(100%,474px); margin-block: auto; position: relative; top: -10px }
+.ta-gate:has(.ta-panel) { padding-bottom: calc(32px + env(safe-area-inset-bottom)); gap: 40px }
+.ta-panel h1 { font-size: clamp(28px,6vw,32px); letter-spacing: -.05em }
+.ta-form-nav { color: var(--muted); font-size: 13px; font-weight: 650; margin-block: -10px -6px }
+.ta-form-nav button, .ta-password button {
+  padding: 0;
+  border: 0;
+  color: var(--muted);
+  background: transparent;
+}
+.ta-form-nav button:hover, .ta-password button:hover { color: var(--green) }
+.ta-form-nav button { gap: 5px; padding-right: 10px }
+.ta-lock { display: grid; place-items: center; width: 60px; height: 60px; background: var(--tint); color: var(--green); border-radius: 20px; margin-bottom: 18px }
+.ta-lock svg { width: 26px; height: 26px }
+.ta-forgot { margin-top: 10px; font-size: 13px }
+.ta-forgot summary { display: flex; align-items: center; gap: 7px; min-height: 44px; justify-content: center; cursor: pointer; font-weight: 750; color: var(--green) }
+.ta-forgot summary::-webkit-details-marker { display: none }
+.ta-forgot svg { width: 16px; height: 16px }
+
+.ta-panel fieldset, .ta-backup fieldset { min-inline-size: 0; margin: 0; padding: 0; border: 0 }
+.ta-fields, .ta-backup { display: grid; grid-template-columns: minmax(0,1fr); gap: 18px }
+.ta-fields legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-weight: 700 }
+.ta-fields label { position: relative; min-width: 0; grid-template-columns: minmax(0,1fr) }
+.ta-fields input:not([type=radio]) { height: 50px; font-weight: 500; border-color: var(--muted) }
+.ta-fields input::placeholder { color: var(--muted); opacity: .85 }
+.ta-fields input, .ta-error { scroll-margin-block: 65px }
+.ta-fields .ta-primary { min-height: 52px; width: 100% }
+.ta-password { display: grid; gap: 6px }
+.ta-password > div { position: relative }
+.ta-password input { padding-right: 50px }
+.ta-password button { position: absolute; right: 4px; top: 3px; width: 44px }
+.ta-password small { font-size: 12px }
+.ta-avatars > div { display: grid; grid-template-columns: repeat(6,1fr); gap: 7px }
+.ta-avatars label { cursor: pointer }
+.ta-avatars span {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  width: 100%;
+  min-height: 44px;
+  background: var(--bg);
+  border-radius: 50%;
+  font-size: 25px;
+  border: 2px solid transparent;
+}
+.ta-avatars input[type=radio], .ta-fields input.ta-file[type=file] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.ta-fields input.ta-file[type=file] { height: 58px; top: auto }
+.ta-avatars input:checked + span { background: var(--tint); border-color: var(--green) }
+.ta-avatars input:focus-visible + span, .ta-fields label:focus-within .ta-picker { outline: 3px solid var(--green); outline-offset: 2px }
+.ta-picker {
+  display: flex;
+  gap: 10px;
+  padding: 12px;
+  height: 58px;
+  align-items: center;
+  justify-content: center;
+  background: var(--tint);
+  color: var(--green);
+  border: 1px dashed var(--green);
+  border-radius: 14px;
+}
+.ta-picker span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.ta-fields .ta-note, .ta-fields .ta-error, .ta-download {
+  display: flex;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 1.55;
+  padding: 13px;
+  background: var(--bg);
+  border-radius: 13px;
+  overflow-wrap: anywhere;
+}
+.ta-note svg { color: var(--green) }
+.ta-fields .ta-error { color: var(--red); border: 1px solid currentColor; font-weight: 650 }
+.ta-backup .ta-options label {
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  cursor: pointer;
+  gap: 12px;
+  font-size: 14px;
+}
+.ta-options label + label { margin-top: 8px }
+.ta-options label:has(:checked) { background: var(--tint); border-color: var(--green) }
+.ta-options small { display: block; font-weight: 500 }
+.ta-options input { margin: 0 }
+.ta-download { background: var(--tint); align-items: flex-start }
+.ta-download, .ta-download p, .ta-download a { color: var(--green) }
+.ta-download a { display: inline-block; padding-block: 8px; font-weight: 750 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .ta-spin { animation: ta-spin 1s linear infinite }
+  @keyframes ta-spin { to { transform: rotate(360deg) } }
+}
+@media (min-width: 821px) and (max-width: 1010px) {
+  .ta-actions { gap: 10px }
+  .ta-actions button { padding-inline: 15px; font-size: 14px; min-width: 0 }
+}
+@media (max-width: 820px) {
+  .ta-gate { padding-top: calc(14px + env(safe-area-inset-top)) }
+  .ta-brand { font-size: 23px; gap: 8px }
+  .ta-brand img { width: 37px; height: 37px }
+  .ta-help { padding: 8px 12px; font-size: 13px; gap: 6px }
+  .ta-hero { padding-block: 12px 26px; grid-template-columns: minmax(0,1fr); gap: 8px; justify-items: center }
+  .ta-art { grid-row: 1; width: min(105%,480px); height: clamp(168px,34vh,380px); height: clamp(168px,34svh,380px) }
+  .ta-intro { text-align: center; width: min(100%,460px) }
+  .ta-intro h1 { font-size: clamp(36px,11.2vw,58px); letter-spacing: -.06em }
+  .ta-intro p { font-size: clamp(15px,3.95vw,18px); line-height: 1.5; max-width: 21em; margin: 1.2em auto 1.55em; text-wrap: balance }
+  .ta-actions { justify-content: center }
+  .ta-benefits { width: min(100%,460px); gap: 10px; justify-content: space-between; font-size: 12px; padding-block: 18px 22px }
+  .ta-benefits span { gap: 6px }
+  .ta-benefits svg { width: 16px; height: 16px }
+}
+@media (max-width: 510px) {
+  .ta-gate dialog { padding: 20px }
+  .ta-gate:has(.ta-panel) { gap: 24px; background: var(--surface) }
+  .ta-gate .ta-panel { top: 0; margin-top: 0; padding: 0; box-shadow: none; border: 0; border-radius: 0 }
+  .ta-actions { display: grid; grid-template-columns: 1fr; gap: 10px }
+  .ta-actions button { min-height: 52px; padding-block: 12px }
+  .ta-avatars > div { gap: 5px }
+}
+@media (max-width: 365px) {
+  .ta-gate { --ta-padding: 15px }
+  .ta-benefits { font-size: 11px; gap: 6px }
+  .ta-benefits span { gap: 4px }
+  .ta-help { padding-inline: 8px; font-size: 12px }
+  .ta-brand { font-size: 21px }
+}
+@media (max-width: 820px) and (max-height: 720px) {
+  .ta-art { height: clamp(132px,29svh,209px) }
+  .ta-hero { padding-block: 4px 18px; gap: 4px }
+  .ta-intro p { margin-block: 15px 18px }
+  .ta-benefits { padding-block: 12px }
+}

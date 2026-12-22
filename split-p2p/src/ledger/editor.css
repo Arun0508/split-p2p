@@ -1,0 +1,139 @@
+.ledger-editor {
+  container: ledger / inline-size;
+  overflow-wrap: anywhere;
+}
+.ledger-editor fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.ledger-editor :is(label, small, span, div) { min-width: 0 }
+.ledger-editor legend { padding: 0; font-size: 14px; font-weight: 800 }
+.ledger-editor :is(input, select, button) { scroll-margin-block: 16px 88px }
+.ledger-editor select { text-overflow: ellipsis }
+.ledger-editor input[type=date] { min-height: 50px; appearance: none }
+.ledger-editor .le-pair, .ledger-editor .le-amount, .ledger-editor .le-direction {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: end;
+}
+.ledger-editor .le-amount {
+  grid-template-columns: minmax(0, 1fr) 96px;
+  border-radius: 16px;
+  background: var(--tint);
+  color: var(--green);
+  padding: 12px;
+  row-gap: 6px;
+}
+.ledger-editor .le-amount :is(input, select) { height: 54px; color: var(--ink) }
+.ledger-editor .le-amount input {
+  font-size: clamp(21px, 7cqi, 28px);
+  font-weight: 800;
+  letter-spacing: -.03em;
+}
+.ledger-editor .le-amount small:not(.error) { color: var(--green) }
+.ledger-editor .le-direction { grid-template-columns: 1fr auto 1fr; gap: 6px }
+.ledger-editor .le-direction button { margin-bottom: 3px; color: var(--green) }
+.ledger-editor :is(.le-amount, .le-receipt, .le-direction) small { grid-column: 1 / -1 }
+.ledger-editor .le-panel {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 8px 12px 12px;
+}
+.ledger-editor .le-panel legend { padding-inline: 5px }
+.ledger-editor .le-panel > small { display: block; margin-top: 10px; font-weight: 600 }
+.ledger-editor .le-methods {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  background: var(--bg);
+  padding: 3px;
+  border-radius: 13px;
+}
+.ledger-editor .le-methods label { position: relative; cursor: pointer }
+.ledger-editor .le-methods span {
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  border-radius: 10px;
+}
+.ledger-editor .le-methods input:checked + span { background: var(--dark); color: white }
+.ledger-editor .le-methods input:focus-visible + span,
+.ledger-editor .le-receipt label:focus-within { outline: 3px solid var(--green); outline-offset: 2px }
+.ledger-editor .le-tools, .ledger-editor .le-entry, .ledger-editor .le-person {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ledger-editor .le-tools { flex-wrap: wrap; gap: 2px; min-height: 44px }
+.ledger-editor .le-tools small { margin-right: auto }
+.ledger-editor .le-tools button { font-size: 13px; border: 0; padding: 4px 8px; color: var(--green) }
+.ledger-editor .le-entry {
+  flex-wrap: wrap;
+  min-height: 50px;
+  justify-content: space-between;
+  padding-block: 3px;
+  border-bottom: 1px solid var(--line);
+}
+.ledger-editor .le-entry > :is(.le-person, span:first-child) { flex: 1 1 70px }
+.ledger-editor .le-person { cursor: pointer; min-height: 44px }
+.ledger-editor .le-person input { margin: 0; flex-shrink: 0 }
+.ledger-editor .le-owed { font-size: 14px; font-weight: 700; margin-left: auto }
+.ledger-editor .le-weight { display: flex; align-items: center; gap: 4px; font-size: 13px }
+.ledger-editor .le-entry input:not([type=checkbox]) {
+  text-align: right;
+  padding: 8px;
+  height: 44px;
+  width: 100px;
+}
+.ledger-editor .le-weight:has(span) input:not([type=checkbox]) { width: 78px }
+.ledger-editor .le-receipt {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto 1fr auto;
+  gap: 6px 10px;
+}
+.ledger-editor .le-receipt img { width: 52px; height: 52px; object-fit: cover; border-radius: 10px }
+.ledger-editor .le-receipt label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  color: var(--green);
+  cursor: pointer;
+  min-height: 46px;
+  border: 1px dashed var(--muted);
+  border-radius: 13px;
+}
+.ledger-editor .le-receipt label:first-child { grid-column: 1 / -1 }
+.ledger-editor .le-receipt input, .ledger-editor .le-methods input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.ledger-editor .le-actions {
+  position: sticky;
+  bottom: 0;
+  padding-block: 10px;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+.ledger-editor .le-actions p { margin-bottom: 8px; font-size: 14px }
+.ledger-editor .le-actions button { width: 100%; min-height: 50px; font-size: 16px }
+@container ledger (max-width: 340px) {
+  .ledger-editor .le-pair { grid-template-columns: 1fr }
+  .ledger-editor .le-methods label { font-size: 12px }
+  .ledger-editor .le-amount { padding: 9px; gap: 6px }
+  .ledger-editor .le-panel { padding-inline: 8px }
+  .ledger-editor .le-direction { grid-template-columns: 1fr auto }
+  .ledger-editor .le-direction button { grid-row: span 2; align-self: center; transform: rotate(90deg) }
+}
+@container ledger (max-width: 255px) {
+  .ledger-editor .le-methods, .ledger-editor .le-amount { grid-template-columns: 1fr 1fr }
+}
