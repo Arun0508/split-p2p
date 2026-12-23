@@ -2,7 +2,7 @@
 
 Tandem is an installable expense-sharing web app. Each device keeps its own encrypted ledger in the browser. **Hosting publishes the app, not your expenses.** Friends can install it from the same HTTPS link without a GitHub or Vercel account.
 
-**Simplest free setup for personal use:** use [Vercel Hobby](#option-a-vercel-hobby), install the app on each phone, then pair directly or exchange encrypted files. No paid domain, database, API key or always-on computer is required.
+**Simplest free setup for personal use:** use [Vercel Hobby](#option-a-vercel-hobby) or [GitHub Pages](#option-b-github-pages), install the app on each phone, then invite friends with one link or QR code. No paid domain, database, API key, account or always-on computer is required.
 
 | I want to... | Start here |
 | --- | --- |
@@ -76,7 +76,7 @@ The [Hobby plan](https://vercel.com/docs/plans/hobby) is free within its limits 
    | Install command | `npm ci` |
    | Build command | `npm run build` |
    | Output directory | `dist` |
-   | Environment variables | None required |
+   | Environment variables | None required (optional: `VITE_SIGNAL_URL`, see [meeting points](./server/README.md)) |
 
 4. Click **Deploy**. When the build succeeds, open the **production domain** shown on the project, for example `https://your-project.vercel.app/`. Check that it opens in a signed-out browser before inviting friends.
 5. [Install on your phone](#install-on-your-phone). Push future changes to `main` to redeploy. Do not install from a temporary preview URL: each hostname gets a separate vault.
@@ -89,7 +89,7 @@ Use a public repository for GitHub Free. Review [GitHub Pages limits](https://do
 2. Commit and push the included [Pages workflow](./.github/workflows/pages.yml) to `main`. If you already pushed it before enabling Pages, open **Actions > Publish Tandem to GitHub Pages > Run workflow**, select `main`, and run it again.
 3. Open **Actions** and wait for both `build` and `deploy` to turn green. Open **Settings > Pages > Visit site**, normally `https://YOUR-USERNAME.github.io/split-p2p/`. Keep the trailing slash.
 
-Future pushes to `main` publish automatically. The workflow builds the app and publishes only `dist`. No repository secrets are required.
+Future pushes to `main` publish automatically. The workflow builds the app and publishes only `dist`. No repository secrets are required. Sync works out of the box through free public relays. To use your own free Cloudflare Worker instead, set the optional repository variable `VITE_SIGNAL_URL` ([setup](./server/README.md#option-1-cloudflare-worker-free)).
 
 No repository name needs to be hard-coded: [Vite](./vite.config.ts) uses relative asset paths, and the [app manifest](./public/manifest.webmanifest) uses `./` for its start URL and scope.
 
@@ -106,15 +106,18 @@ Launch Tandem **from its home-screen icon before creating a vault**. On iOS the 
 
 ## Invite friends and sync for free
 
-1. On the first phone choose **New group > Create group**, then **Invite > Generate invitation**. Share the invitation link privately and send its passphrase separately.
-2. On the guest phone open the installed app, choose **Join group**, paste the link and enter the passphrase. Select **Pair with admin**.
-3. Choose either method below. Approval grants access to **all group history and receipts**.
+Sync needs no account and no server setup. The same steps work in the same room or in different countries.
 
-**Direct pairing:** On the issuing phone select **Connect to guest**. With both devices open, preferably on the same Wi-Fi, select **Create offer** on one. Paste or scan the offer on the other, choose **Create answer**, return the answer and select **Apply answer**. Compare the device code before approving. For later exchanges, any two current members can open **Sync** and pair again without the admin. Check **Last verified exchange** for that device.
+1. On your phone choose **New group > Create group**, then **Invite > Generate invitation**. A QR code and an invitation link appear. Keep this screen open.
+2. Your friend scans the QR code or opens the link (use **Copy link** or **Share** to send it). Tandem opens on **Join group** with the link filled in; they tap **Join**. If their browser supports it, **Scan QR code** inside the app also works. **On iPhone**, paste the link into the installed app's **Join group** screen, because links and the Camera app open Safari, which has separate storage.
+3. When their request appears, compare the device code on both phones and choose **Approve member**. Approval shares **all group history and receipts**. They then choose **View group**.
+4. To sync later, open the group on any two members' phones and tap **Sync** on both. The admin doesn't need to be there, and changes pass along through whichever devices meet. Check **Last verified exchange** for each device.
 
-**No live connection:** The guest selects **Join by encrypted file > Download request**. The issuer opens the invitation, chooses **Approve an offline request**, checks the device code and returns the downloaded admission file. The guest imports it under **Admission file**. Existing members can use **Sync > Exchange an encrypted file** to exchange updates in both directions.
+The link contains the invitation passphrase, so anyone who has it can ask to join. Share it privately. Keep **Ask me to approve each person** on, and choose **Revoke invite** when you're done. **Show invitation** reopens an unused invitation's QR code.
 
-Neither static host runs the optional WebSocket signaling helper. Manual pairing and encrypted files work without it. Direct WebRTC can fail across networks; optional signaling helps peers find one another, STUN helps discover routes, and TURN can relay encrypted traffic but may cost money. See the [separate signaling setup](./server/README.md) if needed. Mobile browsers can suspend background connections, so open the app to sync.
+**How the phones find each other:** both open the same encrypted "meeting room" on free public relays, swap connection details, then connect directly. The relays see only encrypted messages, IP addresses and timing, never expenses. Both phones must have Tandem open at the same time. Mobile browsers can suspend background connections, so keep the app in front while syncing.
+
+If the status stays on **Reconnecting automatically…** across networks, one side probably blocks direct connections (common on mobile data and corporate Wi-Fi). Add a TURN server under **Sync > Network options**. For your own meeting point, TURN details and privacy notes, see [meeting points](./server/README.md).
 
 ## Keep your data safe
 

@@ -24,46 +24,32 @@ async function add(p:Page,name:string,amount:string){
   await button(p,'Save expense').click()
   await expect(p.locator('.item').filter({hasText:name}).first()).toBeVisible()
 }
-async function pair(p:Page){
-  await p.getByLabel('Signaling server URL').fill('ws://127.0.0.1:18787')
-  await button(p,'Connect').click()
-}
 async function verified(p:Page,name:string){
   await expect(p.getByText('Verified with '+name,{exact:false})).toBeVisible()
-  await button(p,'View group').click()
 }
-async function enrollByFile(admin:Page,guest:Page,name:string){
+async function invite(admin:Page){
   await button(admin,'Invite').click()
   await button(admin,'Generate invitation').click()
-  const url=await admin.getByLabel('Invitation link').inputValue()
-  const pass=await admin.getByLabel('Invitation passphrase').inputValue()
+  await expect(admin.getByRole('img',{name:'Invitation QR code'})).toBeVisible()
+  return admin.getByLabel('Invitation link').inputValue()
+}
+// One link is all the guest needs; both phones find each other on their own.
+async function enroll(admin:Page,guest:Page,name:string){
+  const url=await invite(admin)
   await create(guest,name,url)
-  await guest.getByLabel('Invitation passphrase').fill(pass)
-  await button(guest,'Pair with admin').click()
-  await guest.getByText('Join by encrypted file').click()
-  const request=guest.waitForEvent('download')
-  await button(guest,'Download request').click()
-  const file=await (await request).path()
-  await admin.getByText('Approve an offline request').click()
-  admin.once('dialog',async d=>{
-    expect(d.message()).toContain(`Approve ${name}, device`)
-    await d.accept()
-  })
-  const answer=admin.waitForEvent('download')
-  await admin.getByLabel('Request file').setInputFiles(file)
-  await guest.getByLabel('Admission file').setInputFiles(await (await answer).path())
-  await expect(guest.getByRole('heading',{name:'Hiking'})).toBeVisible()
+  await button(guest,'Join').click()
+  await button(admin,'Approve member').click()
+  await Promise.all([verified(admin,name),verified(guest,'Ada')])
+  await button(admin,'Disconnect').click()
   await button(admin,'Close').click()
+  await button(guest,'View group').click()
+  await expect(guest.getByRole('heading',{name:'Hiking'})).toBeVisible()
 }
-async function manualSync(left:Page,right:Page){
-  await Promise.all([left,right].map(p=>button(p,'Sync').click()))
-  await button(left,'Create offer').click()
-  await right.getByLabel('Offer from other device').fill(await left.getByLabel('Your offer').inputValue())
-  await button(right,'Create answer').click()
-  await left.getByLabel('Answer from other device').fill(await right.getByLabel('Your answer').inputValue())
-  await button(left,'Apply answer').click()
+async function sync(p:Page){
+  await button(p,'Sync').click()
+  await expect(p.getByRole('dialog',{name:'Sync'})).toBeVisible()
 }
-test('file admissions and admin-free forwarding over manual WebRTC',async({page:admin,browser,browserName})=>{
+test('link invitations and admin-free forwarding through automatic meeting',async({page:admin,browser,browserName})=>{
   test.skip(browserName!=='chromium','Requires browser data channels')
   const bo=await browser.newPage({viewport:{width:390,height:844}})
   const cy=await browser.newPage({viewport:{width:375,height:812}})
@@ -71,21 +57,23 @@ test('file admissions and admin-free forwarding over manual WebRTC',async({page:
     await create(admin,'Ada')
     await group(admin)
     await add(admin,'Reservation','24.00')
-    await enrollByFile(admin,bo,'Bo')
-    await enrollByFile(admin,cy,'Cy')
+    await enroll(admin,bo,'Bo')
+    await enroll(admin,cy,'Cy')
     for(const p of [bo,cy])await expect(p.locator('.item').filter({hasText:'Reservation'})).toHaveCount(1)
     await admin.context().setOffline(true)
-    await manualSync(bo,cy)
+    await Promise.all([sync(bo),sync(cy)])
     await Promise.all([verified(bo,'Cy'),verified(cy,'Bo')])
+    for(const p of [bo,cy])await button(p,'View group').click()
     await add(cy,'Ferry','45.00')
     await expect(bo.locator('.item').filter({hasText:'Ferry'})).toHaveCount(1)
     await expect(admin.locator('.item').filter({hasText:'Ferry'})).toHaveCount(0)
-    await button(bo,'Sync').click()
-    await button(bo,'Disconnect').click()
-    await button(bo,'Close').click()
+    await sync(cy)
+    await button(cy,'Disconnect').click()
+    await sync(bo)
     await admin.context().setOffline(false)
-    await manualSync(admin,bo)
+    await sync(admin)
     await Promise.all([verified(bo,'Ada'),verified(admin,'Bo')])
+    await button(admin,'View group').click()
     await expect(admin.locator('.item').filter({hasText:'Ferry'})).toHaveCount(1)
     await expect(admin.locator('.metrics')).toContainText('15.00')
   }finally{await bo.close();await cy.close()}
@@ -117,15 +105,9 @@ test('independent phones join, work offline, reconcile over RTC, settle',async({
   try{
     await create(a,'Ada')
     await group(a)
-    await button(a,'Invite').click()
-    await button(a,'Generate invitation').click()
-    const url=await a.getByLabel('Invitation link').inputValue()
-    const pass=await a.getByLabel('Invitation passphrase').inputValue()
-    await button(a,'Connect to guest').click()
+    const url=await invite(a)
     await create(b,'Bo',url)
-    await b.getByLabel('Invitation passphrase').fill(pass)
-    await button(b,'Pair with admin').click()
-    await Promise.all([pair(a),pair(b)])
+    await button(b,'Join').click()
     await button(a,'Approve member').click()
     await Promise.all([verified(a,'Bo'),verified(b,'Ada')])
     await a.reload();await b.reload()
@@ -143,9 +125,10 @@ test('independent phones join, work offline, reconcile over RTC, settle',async({
     await button(a,'Save expense').click()
     for(const p of [a,b]){
       await p.context().setOffline(false)
-      await button(p,'Sync').click();await pair(p)
+      await sync(p)
     }
     await Promise.all([verified(a,'Bo'),verified(b,'Ada')])
+    for(const p of [a,b])await button(p,'View group').click()
     for(const p of [a,b]){
       await expect(p.locator('.metrics')).toContainText('30.00')
       await expect(p.locator('.item').filter({hasText:'Fuel'}).first()).toBeVisible()

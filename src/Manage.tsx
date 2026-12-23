@@ -1,23 +1,17 @@
 import { useState } from 'react'
-import { Copy, Download, Share2, UserRoundPlus } from 'lucide-react'
+import { Copy, QrCode as QrIcon, Share2, UserRoundPlus } from 'lucide-react'
 import { digest, random } from './crypto'
 import { admin, type Group, type Role } from './groups'
 import { currencies } from './ledger/amounts'
 import type { Control } from './model'
-import { Pairing } from './peer'
-import { exportBundle, importBundle, readRequest, requestFile, type Session, type Target } from './sync'
+import { Pairing, QrCode, ScanQr } from './peer'
+import type { Session, Target } from './sync'
 import { fingerprint, invitationUrl, message, parseLink, type Ticket, type Wallet } from './wallet'
 
 type Action=(work:()=>Promise<unknown>)=>void
-function download(data:string,name:string){
-  const a=document.createElement('a')
-  a.download=name+'.tandem'
-  a.href=URL.createObjectURL(new Blob([data]));a.click()
-  setTimeout(()=>URL.revokeObjectURL(a.href),30000)
-}
 export function GroupForm({group,wallet,open}:{group?:Group;wallet:Wallet;open:(key:string)=>void}){
   const [name,setName]=useState(group?.name??'')
-  const [currency,setCurrency]=useState(group?.currency??'USD')
+  const [currency,setCurrency]=useState(group?.currency??'INR')
   const [error,setError]=useState('')
   const [busy,setBusy]=useState(false)
   return <form className="stack" onSubmit={async e=>{
@@ -60,65 +54,69 @@ export function Manage({wallet,g,run,invite}:{wallet:Wallet;g:Group;run:Action;i
 }
 export function Invite({wallet,g,connect,run}:{wallet:Wallet;g:Group;connect:(target:Target)=>void;run:Action}){
   const [days,setDays]=useState(1),[limit,setLimit]=useState(1),[approval,setApproval]=useState(true)
-  const [copied,setCopied]=useState('')
   const tickets=wallet.meta.tickets.filter(t=>t.group===g.id).reverse()
-  const copy=(text:string,label:string)=>run(async()=>{await navigator.clipboard.writeText(text);setCopied(label)})
-  const share=(ticket:Ticket)=>run(()=>navigator.share({url:invitationUrl(ticket),title:'Join my group in Tandem'}))
   return <div className="stack">
-    <small>Approved members receive the complete history, including receipts. Send the passphrase separately. Keep this device available to confirm each use.</small>
+    <small>Anyone with the link or QR code can ask to join. Approved members receive the complete history, including receipts.</small>
     {tickets.map(t=>{
       const valid=!g.invitations.has(digest(t.secret))&&t.expires>Date.now()&&t.used.length<t.limit
       return <div key={t.secret} className="stack card">
         <b>{valid?'Invitation ready':'Closed invitation'} · {t.used.length} of {t.limit} used</b>
         <small>{new Date(t.expires).toLocaleString()} · {t.approval?'Approval required':'Automatic approval'}</small>
-        {valid&&<>
-          <label>Invitation link<input readOnly onFocus={e=>e.target.select()} value={invitationUrl(t)}/></label>
-          <div className="row"><button onClick={()=>copy(invitationUrl(t),'Link')}><Copy size={16}/>Copy link</button>{typeof navigator.share==='function'&&<button onClick={()=>share(t)}><Share2 size={16}/>Share</button>}</div>
-          <label>Invitation passphrase<input readOnly onFocus={e=>e.target.select()} value={t.pass}/></label>
-          <button onClick={()=>copy(t.pass,'Passphrase')}><Copy size={16}/>Copy passphrase</button>
-          {copied&&<small role="status">{copied} copied</small>}
-          <button className="primary" onClick={()=>connect({group:g.id,ticket:t.secret})}>Connect to guest</button>
-          <details><summary>Approve an offline request</summary>
-            <small>Choose the encrypted request. Approval downloads a reply to send back. If interrupted, export updates to the new device from Sync.</small>
-            <label>Request file<input type="file" onChange={e=>{
-              const file=e.target.files?.[0]
-              e.target.value=''
-              if(file)run(async()=>{
-                if(file.size>8192)throw new Error('Request too large')
-                const guest=readRequest(wallet,t,await file.text())
-                if(!confirm(`Approve ${guest.name}, device ${guest.sign.slice(0,12)}, and share the full history including receipts?`))return
-                await wallet.admit(g.id,t.secret,t.pass,guest)
-                download(exportBundle(wallet,wallet.group(g.id),guest),'admission')
-              })
-            }}/></label>
-          </details>
+        {valid&&<div className="row wrap">
+          <button className="primary" onClick={()=>connect({group:g.id,ticket:t.secret})}><QrIcon size={16}/>Show invitation</button>
           <button className="danger" onClick={()=>run(()=>wallet.write(g.id,{type:'InvitationRevoked',invitation:digest(t.secret)}))}>Revoke invite</button>
-        </>}
+        </div>}
       </div>
     })}
     <div className="row"><label>Valid for<select value={days} onChange={e=>setDays(+e.target.value)}>{[1,3,7,14].map(d=><option key={d} value={d}>{d} day{d>1?'s':''}</option>)}</select></label>
       <label>Maximum uses<input type="number" value={limit||''} min={1} max={50} onChange={e=>setLimit(+e.target.value)}/></label></div>
     <label className="row"><input type="checkbox" checked={approval} onChange={e=>setApproval(e.target.checked)}/>Ask me to approve each person</label>
-    <button className="primary" disabled={!Number.isInteger(limit)||limit<1||limit>50} onClick={()=>run(()=>wallet.invite(g.id,days,limit,approval))}>Generate invitation</button>
+    <button className="primary" disabled={!Number.isInteger(limit)||limit<1||limit>50} onClick={()=>run(async()=>{
+      const t=await wallet.invite(g.id,days,limit,approval)
+      connect({group:g.id,ticket:t.secret})
+    })}>Generate invitation</button>
   </div>
 }
 export function Join({initial,connect}:{initial:string;connect:(target:Target)=>void}){
   const [link,setLink]=useState(initial),[pass,setPass]=useState(''),[error,setError]=useState('')
-  return <form className="stack" onSubmit={e=>{
-    e.preventDefault()
-    try{const join=parseLink(link.trim());connect({group:join.group,join,pass:pass.trim()})}catch(err){setError(message(err))}
-  }}>
-    <label>Invitation link<input value={link} onChange={e=>setLink(e.target.value)} required autoComplete="off"/></label>
-    <label>Invitation passphrase<input type="password" value={pass} onChange={e=>setPass(e.target.value)} required autoComplete="off"/></label>
-    <small>The issuing phone must be available to approve your device. Your profile and public identity will be shared with the group.</small>
+  let oldLink=false
+  try{oldLink=!parseLink(link).pass}catch{/* Reported on submit. */}
+  function join(text:string){
+    try{
+      const {link:invitation,pass:included}=parseLink(text)
+      const secret=included||pass.trim()
+      if(!secret)throw new Error('Enter the invitation passphrase')
+      connect({group:invitation.group,join:invitation,pass:secret})
+    }catch(err){setError(message(err))}
+  }
+  return <form className="stack" onSubmit={e=>{e.preventDefault();join(link)}}>
+    <label>Invitation link<input value={link} onChange={e=>{setLink(e.target.value);setError('')}} required autoComplete="off"/></label>
+    {oldLink&&<label>Invitation passphrase<input type="password" value={pass} onChange={e=>setPass(e.target.value)} required autoComplete="off"/></label>}
+    <ScanQr onScan={text=>{setLink(text);join(text)}}/>
+    <small>Keep Tandem open until you’re approved. Your profile and public identity will be shared with the group.</small>
     {error&&<span role="alert" className="error">{error}</span>}
-    <button className="primary">Pair with admin</button>
+    <button className="primary">Join</button>
   </form>
+}
+function Invitation({ticket,run}:{ticket:Ticket;run:Action}){
+  const url=invitationUrl(ticket),left=ticket.limit-ticket.used.length
+  const [copied,setCopied]=useState(false)
+  return <div className="stack card">
+    <QrCode value={url} label="Invitation QR code"/>
+    <label>Invitation link<input readOnly onFocus={e=>e.target.select()} value={url}/></label>
+    <div className="row wrap">
+      <button onClick={()=>run(async()=>{await navigator.clipboard.writeText(url);setCopied(true)})}><Copy size={16}/>Copy link</button>
+      {typeof navigator.share==='function'&&<button onClick={()=>run(()=>navigator.share({url,title:'Join my group in Tandem'}))}><Share2 size={16}/>Share</button>}
+    </div>
+    {copied&&<small role="status">Link copied</small>}
+    <small>Keep this screen open until they join. Works for {left} more {left===1?'person':'people'} until {new Date(ticket.expires).toLocaleString()}.</small>
+  </div>
 }
 export function Connect({session:s,open,run}:{session:Session;open:(key:string)=>void;run:Action}){
   const w=s.wallet,g=w.groups.get(s.target.group)
   const peers=g?[...g.devices.values()].filter(d=>d.sign!==w.device.sign):[]
-  const [recipient,setRecipient]=useState('')
+  const ticket=w.meta.tickets.find(t=>t.secret===s.target.ticket&&t.used.length<t.limit&&t.expires>Date.now()&&!g?.invitations.has(digest(t.secret)))
+  const hint=ticket?'Ask them to open the link or scan the code.':s.target.ticket?'This invitation is used up or closed.':s.target.join?'The person who invited you needs this invitation open in Tandem.':'Tap Sync in this group on another member’s phone.'
   return <div className="stack">
     {s.error&&<p role="alert" className="error">{s.error}</p>}
     {s.note&&<p className="statusBox" role="status">{s.note}</p>}
@@ -127,19 +125,10 @@ export function Connect({session:s,open,run}:{session:Session;open:(key:string)=
       <small>Confirm their device code: {s.request.sign.slice(0,12)}. Approval shares all group history and receipts.</small>
       <div className="row"><button className="primary" onClick={()=>s.approve(true)}>Approve member</button><button onClick={()=>s.approve(false)}>Decline</button></div>
     </div>}
+    {ticket&&!s.request&&<Invitation ticket={ticket} run={run}/>}
     {s.target.join&&<small>Your device code: {w.device.sign.slice(0,12)}</small>}
     {g&&<button className="primary" onClick={()=>open(g.id)}>View group</button>}
-    <Pairing link={s.link} room={s.room}/>
-    {s.target.join&&!g&&<details><summary>Join by encrypted file</summary>
-      <div className="stack">
-        <small>Send the request to the issuer via a trusted contact or local file transfer. Ask for the encrypted admission file in return.</small>
-        <button onClick={()=>run(async()=>download(requestFile(w,s.target.join!,s.target.pass!),'request'))}>Download request</button>
-        <label>Admission file<input type="file" onChange={e=>{
-          const file=e.target.files?.[0]
-          if(file)run(async()=>open(await importBundle(w,await file.text(),s.target.join)))
-        }}/></label>
-      </div>
-    </details>}
+    <Pairing link={s.link} hint={hint} reconnect={servers=>s.start(servers)}/>
     {g&&<>
       <h3>Last verified exchange</h3>
       {!peers.length&&<small>No other authorized phones yet.</small>}
@@ -147,18 +136,6 @@ export function Connect({session:s,open,run}:{session:Session;open:(key:string)=
         const ack=w.meta.acks[g.id+p.sign]
         return <div key={p.sign}><b>{p.name} · {p.label}</b><p className="muted">{ack?`${new Date(ack.time).toLocaleString()} · ${ack.hash===fingerprint(g)?'Local history unchanged':'New changes pending'}`:'No confirmation yet'}</p></div>
       })}
-      <details><summary>Exchange an encrypted file</summary><div className="stack">
-        <small>For existing members when direct pairing fails. Importing a file does not confirm delivery to another device.</small>
-        <label>Recipient<select value={recipient} onChange={e=>setRecipient(e.target.value)}><option value="">Choose device</option>{peers.map(p=><option key={p.sign} value={p.sign}>{p.name} · {p.label} · {p.sign.slice(0,8)}</option>)}</select></label>
-        <button disabled={!recipient} onClick={()=>run(async()=>{
-          const data=exportBundle(w,g,g.devices.get(recipient)!)
-          download(data,'updates')
-        })}><Download size={16}/>Export updates</button>
-        <label>Import updates<input type="file" onChange={e=>{
-          const file=e.target.files?.[0]
-          if(file)run(async()=>{open(await importBundle(w,await file.text()))})
-        }}/></label>
-      </div></details>
     </>}
   </div>
 }

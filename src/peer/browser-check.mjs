@@ -6,6 +6,11 @@ import { resolve } from 'node:path'
 import { build, normalizePath } from 'vite'
 import { chromium } from 'playwright'
 
+// Local candidates are enough on one machine; keep the check offline.
+process.env.VITE_STUN_URLS = 'none'
+process.env.VITE_NOSTR_RELAYS = 'none'
+const helper = spawn(process.execPath, ['server/signal.mjs'], { env: { ...process.env, HOST: '127.0.0.1', PORT: '0', SIGNAL_ORIGIN: '' } })
+const port = (await once(helper.stdout, 'data'))[0].toString().match(/\d+/)[0]
 const id = normalizePath(resolve('src/peer/browser-check.mjs'))
 const result = await build({
   logLevel:'error', configFile:false, define:{'process.env.NODE_ENV':'"production"'},
@@ -14,14 +19,19 @@ const result = await build({
     if(url.endsWith('browser-check.mjs')) return `
 import { createRoot } from 'react-dom/client'
 import { createElement } from 'react'
+import { ready } from '../crypto'
 import { PeerLink, Pairing } from './index'
+import { relayServer } from './transports'
 import '../tokens.css'
+await ready
 window.changes = []
 window.inbox = []
-const link = window.link = new PeerLink({onOpen(){ changes.push('opened') },onClose(){ changes.push('closed') },onError(e){ changes.push('error') },onData(text){inbox.push(text)}})
+const meeting = { room: 'shared-testing-room', key: '${'A'.repeat(43)}' }
+const link = window.link = new PeerLink({onOpen(){ changes.push('opened') },onClose(){ changes.push('closed') },onError(e){ changes.push('error') },onData(text){inbox.push(text)}},
+  [relayServer('ws://127.0.0.1:${port}')])
 link.subscribe(()=>changes.push(link.snapshot().phase))
 const root = createRoot(document.getElementById("root"))
-window.draw = (show)=>root.render(show ? createElement(Pairing,{link,room:"shared-testing"}) : null)
+window.draw = (show)=>root.render(show ? createElement(Pairing,{link,hint:'Open this on the other device.',reconnect:iceServers=>link.connect({...meeting,iceServers})}) : null)
 draw(true)
     `
   }}]
@@ -51,25 +61,23 @@ async function setup(){
   return page
 }
 const press=(page,name)=>page.getByRole('button',{name,exact:true}).click()
-const text=(page,name)=>page.getByRole('textbox',{name,exact:true})
 const opened=page=>page.getByText('Devices connected').waitFor()
-let a,b,helper
+let a,b
 try{
   ;[a,b]=await Promise.all([setup(),setup()])
-  await press(a,'Create offer')
-  const code=await text(a,'Your offer').inputValue()
-  await a.locator('.peer-qr').waitFor()
-  assert(await a.evaluate(()=>document.body.scrollWidth<=320))
-  await text(b,'Offer from other device').fill(code)
-  await press(b,'Create answer')
-  const answer=await text(b,'Your answer').inputValue()
-  await text(a,'Answer from other device').fill('invalid')
-  await press(a,'Apply answer')
+  await a.getByText('Not connected',{exact:true}).waitFor()
+  await a.getByText('Network options').click()
+  await a.getByRole('textbox',{name:'Extra STUN URL'}).fill('https://not-stun')
+  await press(a,'Reconnect with these settings')
   await a.getByRole('alert').waitFor()
-  await text(a,'Answer from other device').fill(answer)
-  await press(a,'Apply answer')
+  assert(await a.evaluate(()=>document.body.scrollWidth<=320))
+  await a.getByRole('textbox',{name:'Extra STUN URL'}).fill('')
+  await press(a,'Reconnect with these settings')
+  await a.getByText('Waiting for the other device…').waitFor()
+  await a.getByText('Open this on the other device.').waitFor()
+  await press(b,'Connect')
   await Promise.all([opened(a),opened(b)])
-  console.log('Manual offer/answer, QR image, mobile fit, retry OK')
+  console.log('Automatic meeting, option validation, mobile fit OK')
   await a.evaluate(()=>draw(false))
   await a.evaluate(()=>Promise.all(['','\uFEFFHello','testing \u2605'.repeat(100000),'end'].map(text=>link.send(text))))
   await b.waitForFunction(()=>inbox.length===4)
@@ -77,36 +85,25 @@ try{
   await a.evaluate(()=>draw(true))
   await opened(a)
   console.log('Concurrent messaging while unmounted OK')
-  await press(a,'Disconnect')
-  await b.getByText('Pair directly',{exact:true}).waitFor()
-  helper=spawn(process.execPath,['server/signal.mjs'],{env:{...process.env,HOST:'127.0.0.1',PORT:'0',SIGNAL_ORIGIN:''}})
-  const port=(await once(helper.stdout,'data'))[0].toString().match(/\d+/)[0]
-  const url=`ws://127.0.0.1:${port}`
-  async function connect(page){
-    await text(page,'Signaling server URL').fill(url)
-    await press(page,'Connect')
-  }
-  await Promise.all([connect(a),connect(b)])
-  await Promise.all([opened(a),opened(b)])
-  console.log('WS discover + RTC open OK')
   await b.evaluate(()=>link.send('z'.repeat(32*1024*1024)))
   await a.waitForFunction(()=>inbox.length>0,null,{timeout:45000})
   assert.equal(await a.evaluate(()=>inbox[0].length),32*1024*1024)
   console.log('32 MiB RTC OK')
   await press(a,'Disconnect')
+  await a.getByText('Not connected',{exact:true}).waitFor()
   await b.getByText('Reconnecting automatically…').waitFor()
-  await connect(a)
+  await press(a,'Connect')
   await Promise.all([opened(a),opened(b)])
   console.log('Auto reconnect OK')
   helper.kill()
   await a.evaluate(()=>link.send('still open'))
   await b.waitForFunction(()=>inbox.at(-1)==='still open')
-  console.log('No helper needed after exchange OK')
+  console.log('No relay needed after meeting OK')
 } catch(e) {
   console.log('Phases:',await a?.evaluate(()=>window.changes),await b?.evaluate(()=>window.changes))
   throw e
 } finally {
-  helper?.kill()
+  helper.kill()
   await browser.close()
   server.close()
 }

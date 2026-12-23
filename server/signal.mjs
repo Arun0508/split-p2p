@@ -1,82 +1,64 @@
 import { WebSocket, WebSocketServer } from 'ws'
 
+// Same relay protocol as server/worker/index.js: connect to /r/<room>, and every
+// text frame is forwarded verbatim to the other sockets in that room. Frames are
+// encrypted by the app, so the relay never sees connection details.
 const host = process.env.HOST || '127.0.0.1'
 const port = Number(process.env.PORT || 8787)
-const origin = process.env.SIGNAL_ORIGIN
+const origins = (process.env.SIGNAL_ORIGIN || '').split(',').map(o => o.trim()).filter(Boolean)
+const ROOM = /^\/r\/([A-Za-z0-9_-]{16,128})$/
+const PEERS = 8
+const LIFETIME = 10 * 60_000
+const BURST = 40
+const WINDOW = 60_000
 const rooms = new Map()
+
+function roomOf(url) {
+  try { return ROOM.exec(new URL(url, 'http://relay').pathname)?.[1] } catch { return undefined }
+}
 
 const wss = new WebSocketServer({
   host,
   port,
-  maxPayload: 32 * 1024,
+  maxPayload: 16 * 1024,
   perMessageDeflate: false,
-  verifyClient: info => (!origin || info.origin === origin) && wss.clients.size < 256,
+  verifyClient: ({ origin, req }, done) => {
+    const room = roomOf(req.url)
+    if (origins.length && !origins.includes(origin)) return done(false, 403)
+    if (!room) return done(false, 404)
+    if (wss.clients.size >= 512 || (!rooms.has(room) && rooms.size >= 256)) return done(false, 503)
+    if ((rooms.get(room)?.size ?? 0) >= PEERS) return done(false, 429)
+    done(true)
+  },
 })
 
-function end(room, code) {
-  if (rooms.get(room.id) !== room) return
-  rooms.delete(room.id)
-  clearTimeout(room.timer)
-  room.first.close(code)
-  room.second?.close(code)
-}
-
-function send(peer, message) {
-  if (peer.readyState === WebSocket.OPEN) peer.send(JSON.stringify(message))
-}
-
-wss.on('connection', ws => {
-  let room
-  const deadline = setTimeout(() => ws.close(1008), 10_000)
+wss.on('connection', (ws, req) => {
+  const id = roomOf(req.url)
+  const peers = rooms.get(id) ?? new Set()
+  if (peers.size >= PEERS) return ws.close(1013)
+  peers.add(ws)
+  rooms.set(id, peers)
+  let count = 0
+  let since = Date.now()
+  const expire = setTimeout(() => ws.close(1000), LIFETIME)
   ws.on('error', () => ws.terminate())
   ws.on('close', () => {
-    clearTimeout(deadline)
-    if (room) end(room, 1001)
+    clearTimeout(expire)
+    peers.delete(ws)
+    if (!peers.size && rooms.get(id) === peers) rooms.delete(id)
   })
   ws.on('message', (data, binary) => {
-    if (ws.readyState !== WebSocket.OPEN) return
-    let msg
-    try {
-      if (!binary) msg = JSON.parse(data.toString())
-    } catch {
-      return ws.close(1008)
+    if (binary) return ws.close(1003)
+    const now = Date.now()
+    if (now - since > WINDOW) {
+      since = now
+      count = 0
     }
-    if (!msg || Object.keys(msg).length !== 2) return ws.close(1008)
-    if (!room) {
-      const id = msg.room
-      if (msg.type !== 'join' || typeof id !== 'string' || !id || id.length > 512) {
-        return ws.close(1008)
-      }
-      clearTimeout(deadline)
-      const existing = rooms.get(id)
-      if (existing?.second || (!existing && rooms.size >= 128)) return ws.close(1013)
-      send(ws, { type: 'waiting' })
-      if (!existing) {
-        room = { id, first: ws }
-        rooms.set(id, room)
-        room.timer = setTimeout(() => end(room, 1001), 120_000)
-      } else {
-        room = existing
-        room.second = ws
-        clearTimeout(room.timer)
-        room.timer = setTimeout(() => end(room, 1001), 45_000)
-        send(room.first, { type: 'start' })
-      }
-      return
+    if (++count > BURST) return ws.close(1008)
+    const text = data.toString()
+    for (const peer of peers) {
+      if (peer !== ws && peer.readyState === WebSocket.OPEN) peer.send(text)
     }
-
-    const { type, sdp } = msg
-    if (!room.second || typeof sdp !== 'string' || !sdp.startsWith('v=0') ||
-        !/^m=application /m.test(sdp) || /^m=(?!application )/m.test(sdp)) {
-      return ws.close(1008)
-    }
-    if (ws === room.first && !room.offered && type === 'offer') {
-      room.offered = true
-      send(room.second, { type, sdp })
-    } else if (ws === room.second && room.offered && type === 'answer') {
-      send(room.first, { type, sdp })
-      end(room, 1000)
-    } else ws.close(1008)
   })
 })
 

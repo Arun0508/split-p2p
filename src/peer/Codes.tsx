@@ -1,41 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Camera, Copy } from 'lucide-react'
+import { Camera } from 'lucide-react'
 
-type Kind = 'offer' | 'answer'
-
-export function ShareCode({ kind, code }: { kind: Kind; code: string }) {
+export function QrCode({ value, label }: { value: string; label: string }) {
   const [qr, setQr] = useState<string>()
-  const [hint, setHint] = useState('')
-  const field = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
     let active = true
     import('qrcode')
-      .then(qr => qr.toDataURL(code, { errorCorrectionLevel: 'L', width: 800 }))
+      .then(qr => qr.toDataURL(value, { errorCorrectionLevel: 'L', width: 800 }))
       .then(src => { if (active) setQr(src) })
       .catch(() => { if (active) setQr('') })
     return () => { active = false }
-  }, [code])
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(code)
-      setHint('Copied. Share privately, then clear your clipboard.')
-    } catch {
-      field.current?.focus()
-      field.current?.select()
-      setHint('Copy the selected text manually.')
-    }
-  }
-  return <>
-    {qr && <img className="peer-qr" src={qr} alt={`Scan this ${kind} on the other device`} />}
-    {qr === '' && <small>QR unavailable. Copy the code instead.</small>}
-    <label>Your {kind}
-      <textarea ref={field} readOnly rows={2} value={code} autoComplete="off" spellCheck={false}
-        onFocus={e => e.target.select()} />
-    </label>
-    <button type="button" onClick={copy}><Copy size={16} />Copy {kind}</button>
-    {hint && <small role="status">{hint}</small>}
-  </>
+  }, [value])
+  if (qr === '') return <small>QR unavailable. Share the link instead.</small>
+  return qr ? <img className="peer-qr" src={qr} alt={label} /> : null
 }
 
 type Detector = new (options: { formats: string[] }) => {
@@ -76,30 +53,25 @@ function Scanner({ detector, onResult }: { detector: Detector; onResult: (code?:
   return <video className="peer-qr" aria-label="QR camera" muted playsInline ref={video} />
 }
 
-export function ReceiveCode({ kind, submit }: { kind: Kind; submit: (code: string) => void }) {
-  const [text, setText] = useState('')
+// Renders nothing where the browser can't read QR codes; the phone's own
+// camera app can still open the invitation link.
+export function ScanQr({ onScan }: { onScan: (text: string) => void }) {
   const [scanning, setScanning] = useState(false)
   const [failed, setFailed] = useState(false)
+  const latest = useRef(onScan)
+  useEffect(() => { latest.current = onScan })
   const detector = (globalThis as { BarcodeDetector?: Detector }).BarcodeDetector
-  const scanned = useCallback((code?: string) => {
+  const scanned = useCallback((text?: string) => {
     setScanning(false)
-    setFailed(!code)
-    if (code) setText(code)
+    setFailed(!text)
+    if (text) latest.current(text)
   }, [])
+  if (!detector || !navigator.mediaDevices) return null
   return <>
-    <label>{kind === 'offer' ? 'Offer' : 'Answer'} from other device
-      <textarea rows={2} placeholder={`Paste ${kind} here`} value={text} maxLength={32_768}
-        spellCheck={false} autoComplete="off" disabled={scanning} onChange={e => setText(e.target.value)} />
-    </label>
-    {scanning && detector && <Scanner detector={detector} onResult={scanned} />}
-    {failed && <small role="alert">Camera unavailable. Paste the code instead.</small>}
-    <div className="peer-row">
-      {detector && navigator.mediaDevices && <button type="button" onClick={() => setScanning(!scanning)}>
-        <Camera size={16} />{scanning ? 'Stop scanning' : `Scan ${kind}`}
-      </button>}
-      <button type="button" disabled={scanning || !text.trim()} onClick={() => submit(text.trim())}>
-        {kind === 'offer' ? 'Create answer' : 'Apply answer'}
-      </button>
-    </div>
+    {scanning && <Scanner detector={detector} onResult={scanned} />}
+    {failed && <small role="alert">Camera unavailable. Paste the link instead.</small>}
+    <button type="button" onClick={() => setScanning(!scanning)}>
+      <Camera size={16} />{scanning ? 'Stop scanning' : 'Scan QR code'}
+    </button>
   </>
 }

@@ -1,9 +1,10 @@
 import { z } from 'zod'
-import { check, decrypt, deviceSchema, digest, encrypt, id, random, seal, sign, signature, unseal, validateDevice, verify } from './crypto'
+import { check, decrypt, digest, encrypt, id, random, seal, sign, signature, unseal, validateDevice, verify } from './crypto'
 import { groupKey, rebuild, type Group } from './groups'
 import type { Device, Entry } from './model'
 import { PeerLink } from './peer'
-import { fingerprint, message, usable, type Link, type Ticket, type Wallet } from './wallet'
+import type { Opener } from './peer/transports'
+import { fingerprint, message, usable, type Link, type Wallet } from './wallet'
 
 export type Target={group:string;ticket?:string;join?:Link;pass?:string}
 const hello=z.strictObject({hello:id,device:z.unknown()})
@@ -17,55 +18,20 @@ const frame=z.discriminatedUnion('type',[
   z.strictObject({type:z.literal('deny')})
 ])
 const wire=z.strictObject({v:z.literal(1),group:id,from:id,to:id,nonce:id,seq:z.int().positive(),data:frame})
-const bundle=z.strictObject({v:z.literal(1),group:id,from:id,to:id,controls:z.array(z.unknown()),epoch:id,data:z.unknown()})
-const enrollment=z.strictObject({type:z.literal('enroll'),link:z.strictObject({v:z.literal(1),group:id,secret:id,sign:id,box:id,expires:z.int()}),pass:z.string().max(100),device:deviceSchema})
 function encode(wallet:Wallet,peer:Pick<Device,'box'>,body:unknown) {
   return seal({body,sig:sign(['tandem/packet/1',body],wallet.me.signSecret)},peer.box)
 }
-function decode(wallet:Wallet,text:string,from?:string) {
+function decode(wallet:Wallet,text:string,from:string) {
   const {body,sig}=signed.parse(unseal(text,wallet.me))
-  verify(['tandem/packet/1',body],sig,from??bundle.parse(body).from)
+  verify(['tandem/packet/1',body],sig,from)
   return body
 }
 function authorized(g:Group,me:string,peer:Device){
   check(g.devices.has(me)&&g.devices.get(peer.sign)?.box===peer.box&&g.epoch,'Device not authorized or waiting for new keys')
 }
-export function exportBundle(wallet:Wallet,g:Group,peer:Device){
-  const current=wallet.group(g.id)
-  authorized(current,wallet.device.sign,peer)
-  const epoch=current.epoch!.id
-  return encode(wallet,peer,{v:1,group:g.id,from:wallet.device.sign,to:peer.sign,epoch,controls:current.controls,
-    data:encrypt(current.entries,groupKey(wallet.me,current),epoch)})
-}
-export function requestFile(wallet:Wallet,link:Link,pass:string){
-  check(link.expires>Date.now()&&pass.length>0,'Provide a current invitation and passphrase.')
-  return encode(wallet,link,{type:'enroll',link,pass,device:wallet.device})
-}
-export function readRequest(wallet:Wallet,ticket:Ticket,text:string){
-  check(text.length<=8192,'Invalid request size')
-  const {body,sig}=signed.parse(unseal(text.trim(),wallet.me))
-  const {device,link,pass}=enrollment.parse(body)
-  validateDevice(device)
-  verify(['tandem/packet/1',body],sig,device.sign)
-  const g=wallet.group(ticket.group)
-  const current=usable(wallet.meta.tickets.find(t=>t.secret===ticket.secret),g,wallet.device.sign)
-  check(link.secret===current.secret&&link.group===g.id&&link.sign===current.sign&&link.box===current.box&&pass===current.pass,'Invalid invitation proof')
-  return device
-}
 function admission(g:Group,device:string,issuer:string,link?:Link){
   check(link&&link.group===g.id&&link.sign===issuer&&g.devices.get(issuer)?.box===link.box&&
     g.controls.some(c=>c.device===issuer&&c.payload.type==='MemberJoined'&&c.payload.member.sign===device&&c.payload.invitation===digest(link.secret)),'No signed admission')
-}
-export async function importBundle(wallet:Wallet,text:string,link?:Link){
-  const file=bundle.parse(decode(wallet,text.trim()))
-  check(file.to===wallet.device.sign,'Bundle is for another device')
-  const from=rebuild(file.group,file.controls)
-  const local=wallet.groups.get(file.group)
-  if(!local)admission(from,wallet.device.sign,file.from,link)
-  const merged=rebuild(file.group,[...local?.controls??[],...file.controls])
-  check(merged.devices.has(file.from)&&merged.devices.has(file.to)&&from.epoch?.id===file.epoch,'Unauthorized bundle')
-  const entries=z.array(z.unknown()).parse(decrypt(file.data,groupKey(wallet.me,from),file.epoch))
-  return wallet.merge(file.group,[...file.controls,...entries],file.from)
 }
 export class Session {
   wallet:Wallet
@@ -73,6 +39,7 @@ export class Session {
   change:()=>void
   link:PeerLink
   room:string
+  key:string
   phase:'Waiting for peers'|'Synchronizing'|'Connected'='Waiting for peers'
   note=''
   error=''
@@ -87,9 +54,13 @@ export class Session {
   private attempts=0
   private authenticated=false
   private work=Promise.resolve()
-  constructor(wallet:Wallet,target:Target,change:()=>void) {
+  constructor(wallet:Wallet,target:Target,change:()=>void,openers?:Opener[]) {
     this.wallet=wallet;this.target=target;this.change=change
-    this.room=digest(['tandem/room/1',target.ticket??target.join?.secret??target.group])
+    // Everyone holding the same invitation or group derives the same meeting
+    // place and signaling key; meeting points never learn either secret.
+    const secret=target.ticket??target.join?.secret??target.group
+    this.room=digest(['tandem/room/2',secret])
+    this.key=digest(['tandem/signal/1',secret])
     this.link=new PeerLink({
       onOpen:()=>{
         this.reset()
@@ -100,8 +71,13 @@ export class Session {
       onClose:()=>{this.reset();this.change()},
       onData:text=>this.run(()=>this.receive(text)),
       onError:text=>{this.error=text;this.change()}
-    })
+    },openers)
   }
+  start(iceServers:RTCIceServer[]=[]){
+    this.error='';this.change()
+    this.link.connect({room:this.room,key:this.key,iceServers})
+  }
+  resume(){if(this.link.snapshot().phase==='idle')this.start()}
   private reset(){
     this.remote=this.nonce=this.sentInventory=this.note=this.remoteHash=this.error=''
     this.phase='Waiting for peers';this.sent=this.received=0

@@ -2,7 +2,6 @@ import {beforeAll,expect,it} from 'vitest'
 import {identity,random,ready} from './crypto'
 import {groupKey,issue,rebuild,type Group} from './groups'
 import type {Entry,Identity,Money} from './model'
-import {exportBundle,importBundle,readRequest,requestFile} from './sync'
 import {Wallet} from './wallet'
 import type {Vault} from './storage'
 
@@ -49,7 +48,6 @@ it('keeps historical settlements, quarantines writes racing removal and excludes
   expect(groupKey(c,after)).not.toBe(old)
   expect(()=>groupKey(b,after)).toThrow()
   expect(()=>append(after,issue(b,after,settlement(b,c)))).toThrow()
-  expect(()=>exportBundle(local(a,after.entries),historical,b.device)).toThrow()
 })
 it('enforces admin and read-only permissions, transfer, linked phone and device revocation',()=>{
   const {a,b,c,all}=setup()
@@ -76,35 +74,6 @@ it('atomically bounds simultaneous admissions and rejects wrong proofs and revok
   const {digest}=await import('./crypto')
   await w.write(group.id,{type:'InvitationRevoked',invitation:digest(next.secret)})
   await expect(w.admit(group.id,next.secret,next.pass,c.device)).rejects.toThrow()
-})
-it('forwards updates through a third member to the returning admin, without trusting file totals',async()=>{
-  const {a,b,c,all}=setup(),A=local(a,all.entries),B=local(b,all.entries),C=local(c,all.entries)
-  await B.write(all.id,settlement(b,c))
-  const first=exportBundle(B,B.group(all.id),c.device)
-  await expect(importBundle(A,first)).rejects.toThrow()
-  await importBundle(C,first)
-  await importBundle(C,first)
-  const relay=exportBundle(C,C.group(all.id),a.device)
-  await importBundle(A,relay)
-  expect(A.group(all.id).book).toEqual(B.group(all.id).book)
-  expect(A.group(all.id).book.payments).toHaveLength(1)
-  await expect(importBundle(A,relay.slice(0,-4))).rejects.toThrow()
-})
-it('joins using two encrypted files without simultaneous connectivity',async()=>{
-  const {group,a,b,c}=setup(),A=local(a,group.entries),B=local(b),C=local(c)
-  const t=await A.invite(group.id,1,1,true)
-  const {v,group:key,secret,sign,box,expires}=t
-  const link={v,group:key,secret,sign,box,expires}
-  const request=requestFile(B,link,t.pass)
-  expect(()=>readRequest(A,t,requestFile(B,link,'wrong'))).toThrow()
-  const guest=readRequest(A,t,request)
-  await A.admit(key,secret,t.pass,guest)
-  expect(()=>readRequest(A,t,request)).toThrow()
-  const file=exportBundle(A,A.group(key),guest)
-  await expect(importBundle(C,file,link)).rejects.toThrow()
-  await expect(importBundle(B,file,{...link,secret:random()})).rejects.toThrow()
-  await importBundle(B,file,link)
-  expect(B.group(key).roles.size).toBe(2)
 })
 it('elects one live peer to issue a fresh common descendant after concurrent rotations',async()=>{
   const {all,a,b}=setup(),A=local(a,all.entries),B=local(b,all.entries)

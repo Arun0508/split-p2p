@@ -1,5 +1,7 @@
 node_modules/
 dist/
+dist-e2e/
+.wrangler/
 playwright-report/
 test-results/
 .env*

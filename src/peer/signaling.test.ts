@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { afterAll, beforeAll, expect, it } from 'vitest'
+import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { WebSocket } from 'ws'
 import { description, serverUrl } from './signaling'
 
@@ -10,6 +10,17 @@ it('rejects credentials and query strings before remembering a signaling URL', (
   expect(serverUrl('wss://example.test/pair')).toBe('wss://example.test/pair')
   for (const url of ['https://example.test', 'ws://user:pass@example.test', 'wss://example.test/?token=a']) {
     expect(() => serverUrl(url)).toThrow()
+  }
+})
+
+it('accepts the https address Wrangler prints as a meeting point', async () => {
+  vi.resetModules()
+  vi.stubEnv('VITE_SIGNAL_URL', 'https://tandem-signal.me.workers.dev, http://127.0.0.1:8787 ftp://bad.test')
+  try {
+    const { signalServers } = await import('./config')
+    expect(signalServers).toEqual(['wss://tandem-signal.me.workers.dev', 'ws://127.0.0.1:8787'])
+  } finally {
+    vi.unstubAllEnvs()
   }
 })
 
@@ -31,39 +42,41 @@ beforeAll(async () => {
 })
 afterAll(() => { helper?.kill() })
 
-async function join(room: string) {
-  const ws = new WebSocket(url)
+async function enter(room: string) {
+  const ws = new WebSocket(`${url}/r/${room}`)
   await once(ws, 'open')
-  ws.send(JSON.stringify({ type: 'join', room }))
   return ws
 }
 
-async function message(ws: WebSocket) {
-  const [frame] = await once(ws, 'message')
-  return JSON.parse(frame.toString())
+async function refused(path: string) {
+  const ws = new WebSocket(url + path)
+  const [request, response] = await once(ws, 'unexpected-response')
+  request.destroy()
+  return response.statusCode
 }
 
-it('isolates a pair, forwards a single exchange, releases the room, and rejects non-signaling data', async () => {
-  const first = await join('shared')
-  expect(await message(first)).toEqual({ type: 'waiting' })
-  const start = message(first)
-  const second = await join('shared')
-  expect(await message(second)).toEqual({ type: 'waiting' })
-  expect(await start).toEqual({ type: 'start' })
-  const third = await join('shared')
-  expect((await once(third, 'close'))[0]).toBe(1013)
+const text = async (ws: WebSocket) => (await once(ws, 'message'))[0].toString()
 
-  const offer = { type: 'offer', sdp }
-  const answer = { type: 'answer', sdp }
-  first.send(JSON.stringify(offer))
-  expect(await message(second)).toEqual(offer)
-  const closed = once(first, 'close')
-  second.send(JSON.stringify(answer))
-  expect(await message(first)).toEqual(answer)
-  expect((await closed)[0]).toBe(1000)
+it('relays text to the rest of one room only and enforces its limits', async () => {
+  const room = 'r'.repeat(43), elsewhere = 'e'.repeat(43)
+  const [a, b, c, d] = await Promise.all([enter(room), enter(room), enter(elsewhere), enter(elsewhere)])
+  const heard = text(b)
+  a.send('hello')
+  expect(await heard).toBe('hello')
+  // Frames arrive in order, so an echo or a leak would show up first.
+  const back = text(a)
+  b.send('back')
+  expect(await back).toBe('back')
+  const across = text(c)
+  d.send('other room')
+  expect(await across).toBe('other room')
 
-  const next = await join('shared')
-  expect(await message(next)).toEqual({ type: 'waiting' })
-  next.send(JSON.stringify({ type: 'data', text: 'unexpected' }))
-  expect((await once(next, 'close'))[0]).toBe(1008)
+  expect(await refused('/r/short')).toBe(404)
+  expect(await refused(`/rooms/${room}`)).toBe(404)
+  const rest = await Promise.all(Array.from({ length: 6 }, () => enter(room)))
+  expect(await refused(`/r/${room}`)).toBe(429)
+
+  a.send(Buffer.from([1, 2, 3]), { binary: true })
+  expect((await once(a, 'close'))[0]).toBe(1003)
+  for (const ws of [b, c, d, ...rest]) ws.close()
 })

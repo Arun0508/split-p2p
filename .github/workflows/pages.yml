@@ -23,6 +23,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+        env:
+          # Optional. Set under Settings > Secrets and variables > Actions > Variables.
+          VITE_SIGNAL_URL: ${{ vars.VITE_SIGNAL_URL }}
       - uses: actions/upload-pages-artifact@v4
         with:
           path: dist

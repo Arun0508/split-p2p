@@ -1,5 +1,8 @@
 import { bindChannel } from './channel'
-import { description, discover, localCode } from './signaling'
+import { nostrRelays, signalServers, stunServers } from './config'
+import { rendezvous } from './rendezvous'
+import { localCode } from './signaling'
+import { nostr, relayServer, type Opener } from './transports'
 
 type Callbacks = {
   onOpen: () => void
@@ -8,27 +11,35 @@ type Callbacks = {
   onError: (message: string) => void
 }
 type State = {
-  phase: 'idle' | 'joining' | 'waiting' | 'retrying' | 'preparing' | 'offer' | 'answer' | 'connecting' | 'open'
-  code?: string
+  phase: 'idle' | 'joining' | 'waiting' | 'retrying' | 'connecting' | 'open'
   error?: string
 }
+// `room` is the public meeting-point name; `key` encrypts what is said there.
+export type Meeting = { room: string; key: string; iceServers?: RTCIceServer[] }
 
 const CHANNEL = 'tandem-v1'
-const RETRY = 'Connection lost. Create a fresh offer on one device and exchange codes again.'
+const UNCONFIGURED = 'No meeting point is configured for this app.'
+
+export function meetingPoints(): Opener[] {
+  return [...signalServers.map(relayServer), ...(nostrRelays.length ? [nostr(nostrRelays)] : [])]
+}
 
 export class PeerLink {
   private callbacks: Callbacks
+  private openers: Opener[]
   private state: State = { phase: 'idle' }
   private listeners = new Set<() => void>()
   private controller = new AbortController()
   private pc?: RTCPeerConnection
   private transmit?: (text: string) => Promise<void>
-  private discovery?: { url: string; room: string; iceServers: RTCIceServer[] }
+  private meeting?: Meeting
+  private quiet?: () => void
   private retries = 0
   private deadline?: ReturnType<typeof setTimeout>
 
-  constructor(callbacks: Callbacks) {
+  constructor(callbacks: Callbacks, openers = meetingPoints()) {
     this.callbacks = callbacks
+    this.openers = openers
   }
 
   subscribe = (listener: () => void) => {
@@ -46,32 +57,44 @@ export class PeerLink {
     return this.transmit(text)
   }
 
+  // Keeps looking for the other device, reconnecting after drops, until close().
+  connect(meeting: Meeting) {
+    this.close()
+    if (!this.openers.length) {
+      this.update({ phase: 'idle', error: UNCONFIGURED })
+      this.callbacks.onError(UNCONFIGURED)
+      return
+    }
+    this.meeting = meeting
+    this.join()
+  }
+
   close() {
-    this.discovery = undefined
+    this.meeting = undefined
     this.retries = 0
     this.stop()
   }
 
-  private stop(error?: string) {
+  private stop() {
     const open = !!this.transmit
     clearTimeout(this.deadline)
     this.controller.abort()
     this.transmit = undefined
+    this.quiet = undefined
     this.pc?.close()
     this.pc = undefined
     this.controller = new AbortController()
-    if (this.discovery) {
+    if (this.meeting) {
       const delay = Math.min(20_000, 1000 * 2 ** this.retries++) + Math.random() * 500
       this.deadline = setTimeout(() => this.join(), delay)
       this.update({ phase: 'retrying' })
-    } else this.update({ phase: 'idle', error })
+    } else this.update({ phase: 'idle' })
     if (open) this.callbacks.onClose()
-    if (error && !this.discovery) this.callbacks.onError(error)
   }
 
   private connecting() {
     clearTimeout(this.deadline)
-    this.deadline = setTimeout(() => this.stop(RETRY), 45_000)
+    this.deadline = setTimeout(() => this.stop(), 45_000)
     this.update({ phase: 'connecting' })
   }
 
@@ -80,7 +103,7 @@ export class PeerLink {
     const pc = new RTCPeerConnection({ iceServers })
     this.pc = pc
     const failed = () => {
-      if (!signal.aborted) this.stop(RETRY)
+      if (!signal.aborted) this.stop()
     }
     let disconnected: ReturnType<typeof setTimeout> | undefined
     signal.addEventListener('abort', () => clearTimeout(disconnected), { once: true })
@@ -104,6 +127,7 @@ export class PeerLink {
       channel.onopen = () => {
         if (signal.aborted) return
         clearTimeout(this.deadline)
+        this.quiet?.()
         this.retries = 0
         this.transmit = send
         this.update({ phase: 'open' })
@@ -117,64 +141,25 @@ export class PeerLink {
     return localCode(pc, signal)
   }
 
-  async manual(iceServers: RTCIceServer[], offer?: string) {
-    this.close()
-    const { signal } = this.controller
-    this.update({ phase: 'preparing' })
-    try {
-      const remote = offer === undefined ? undefined : description(offer, 'offer')
-      const code = await this.negotiate(iceServers, remote)
-      if (signal.aborted || this.transmit) return
-      this.update({ phase: remote ? 'answer' : 'offer', code })
-      this.deadline = setTimeout(() => this.stop('Pairing expired. Start again with a fresh offer.'), 300_000)
-    } catch {
-      if (!signal.aborted) this.stop(offer === undefined
-        ? 'Could not create an offer. Check WebRTC support and network options.'
-        : 'Could not read this offer. Paste the complete offer or request a fresh one.')
-    }
-  }
-
-  async applyAnswer(raw: string) {
-    if (!this.pc || this.state.phase !== 'offer') return
-    const { signal } = this.controller
-    const code = this.state.code
-    this.update({ phase: 'connecting' })
-    try {
-      await this.pc.setRemoteDescription(description(raw, 'answer'))
-      // Keep the original offer deadline if the pasted answer is invalid.
-      if (!signal.aborted && !this.transmit) this.connecting()
-    } catch {
-      if (signal.aborted) return
-      const error = 'Invalid answer. Paste the complete answer for this offer or start over.'
-      this.update({ phase: 'offer', code, error })
-      this.callbacks.onError(error)
-    }
-  }
-
-  connect(url: string, room: string, iceServers: RTCIceServer[]) {
-    this.close()
-    this.discovery = { url, room, iceServers }
-    this.join()
-  }
-
   private join() {
-    if (!this.discovery) return
-    const { url, room, iceServers } = this.discovery
+    if (!this.meeting) return
+    const { room, key, iceServers = [] } = this.meeting
+    const servers = stunServers.length ? [{ urls: stunServers }, ...iceServers] : iceServers
     const { signal } = this.controller
     this.update({ phase: 'joining' })
     try {
-      discover(url, room, signal,
-        () => this.update({ phase: 'waiting' }),
-        offer => {
+      this.quiet = rendezvous({
+        openers: this.openers, room, key, signal,
+        waiting: () => this.update({ phase: 'waiting' }),
+        start: offer => {
           this.connecting()
-          return this.negotiate(iceServers, offer)
+          return this.negotiate(servers, offer)
         },
-        answer => this.pc!.setRemoteDescription(answer),
-        () => { if (!signal.aborted) this.stop() },
-      )
+        complete: answer => this.pc!.setRemoteDescription(answer),
+        failed: () => { if (!signal.aborted) this.stop() },
+      })
     } catch {
-      this.discovery = undefined
-      this.stop('Could not open signaling. Check the server URL and use wss:// on HTTPS.')
+      if (!signal.aborted) this.stop()
     }
   }
 }

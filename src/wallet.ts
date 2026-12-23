@@ -10,16 +10,18 @@ export type Ticket=z.infer<typeof ticketSchema>
 export type Link=z.infer<typeof linkSchema>
 type Metadata={me:Identity;tickets:Ticket[];acks:Record<string,{time:number;hash:string}>}
 export const message=(error:unknown)=>error instanceof z.ZodError?'Invalid or unsupported data.':error instanceof Error?error.message:'Unable to complete this operation.'
+// The passphrase rides after a '.', which never appears in base64url, so one
+// link or QR code is enough to join. Older links without it still parse.
 export function invitationUrl(t:Ticket) {
   const {v,group,secret,sign,box,expires}=t
-  return location.origin+location.pathname+'#join='+enc(new TextEncoder().encode(JSON.stringify({v,group,secret,sign,box,expires})))
+  return location.origin+location.pathname+'#join='+enc(new TextEncoder().encode(JSON.stringify({v,group,secret,sign,box,expires})))+'.'+t.pass
 }
 export function parseLink(text:string) {
-  const token=text.split('#join=')[1]
-  check(token&&token.length<2000,'Paste the complete invitation link')
+  const [token,pass='']=(text.split('#join=')[1]??'').trim().split('.')
+  check(token&&token.length<2000&&pass.length<=100,'Paste the complete invitation link')
   const link=linkSchema.parse(JSON.parse(new TextDecoder().decode(dec(token))))
   check(link.expires>Date.now(),'This invitation has expired')
-  return link
+  return {link,pass}
 }
 export function usable(t:Ticket|undefined,g:Group,who:string) {
   check(t&&t.group===g.id&&!g.invitations.has(digest(t.secret))&&t.expires>Date.now()&&t.used.length<t.limit&&

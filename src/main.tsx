@@ -54,7 +54,7 @@ function Totals({groups,me}:{groups:Group[];me:string}){
     else t.debt-=n
     totals.set(code,t)
   }
-  if(!totals.size)totals.set(groups[0]?.currency??'USD',{credit:0,debt:0})
+  if(!totals.size)totals.set(groups[0]?.currency??'INR',{credit:0,debt:0})
   return <section className="overview stack">
     <div className="row between"><span>Net balance</span><ShieldCheck size={21}/></div>
     {[...totals].map(([code,t])=><div key={code}>
@@ -138,7 +138,9 @@ function Dashboard({w,lock,initial}:{w:Wallet;lock:()=>void;initial:string}){
   }
   function connect(target:Target){
     session?.close()
-    setSession(new Session(w,target,redraw));setPanel('Sync')
+    const next=new Session(w,target,redraw)
+    next.start()
+    setSession(next);setPanel('Sync')
   }
   function navigate(next:Tab){
     setKey('');setTab(next);close();window.scrollTo(0,0)
@@ -203,7 +205,10 @@ function Dashboard({w,lock,initial}:{w:Wallet;lock:()=>void;initial:string}){
         <div className="row wrap">
           {canWrite&&<button className="primary" onClick={()=>setPanel('Add expense')}><CirclePlus size={17}/>Add expense</button>}
           {canWrite&&g.roles.size>1&&<button onClick={()=>{setPay({});setPanel('Settle up')}}>Settle up</button>}
-          {active&&<button onClick={()=>session?.target.group===g.id&&!session.target.join&&!session.target.ticket?setPanel('Sync'):connect({group:g.id})}><Radio size={17}/>Sync</button>}
+          {active&&<button onClick={()=>{
+            if(session?.target.group===g.id&&!session.target.join&&!session.target.ticket){session.resume();setPanel('Sync')}
+            else connect({group:g.id})
+          }}><Radio size={17}/>Sync</button>}
           {active&&admin(g,me)&&<button onClick={()=>setPanel('Invite')}><UserRoundPlus size={17}/>Invite</button>}
           {active&&<button onClick={()=>setPanel('Members')}><UsersRound size={17}/>Members ({g.roles.size})</button>}
         </div>
