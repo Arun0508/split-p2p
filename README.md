@@ -44,6 +44,7 @@ Both hosting options below use a GitHub repository. Skip this section if you alr
 ```powershell
 git init -b main
 git add .gitignore README.md package.json package-lock.json index.html tsconfig.json vite.config.ts sw.template.js playwright.config.ts
+git add .github/workflows/pages.yml
 git add public server src e2e ':(exclude)src/access/preview*.png' ':(exclude)src/access/pwcheck'
 git --no-pager diff --cached --name-only
 ```
@@ -85,56 +86,10 @@ The [Hobby plan](https://vercel.com/docs/plans/hobby) is free within its limits 
 Use a public repository for GitHub Free. Review [GitHub Pages limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits): Pages is not intended for commercial SaaS or sensitive transactions. Use this option for a personal demo with test data. Project sites under the same `USERNAME.github.io` hostname share a browser origin, so avoid hosting untrusted projects there.
 
 1. In the repository, open **Settings > Pages > Build and deployment**. Set **Source** to **GitHub Actions**. Do not publish the raw `main` branch: this app must be built first.
-2. Open **Code > Add file > Create new file**. Name the file `.github/workflows/pages.yml`. Paste this workflow and commit it to `main`:
-
-```yaml
-name: Publish Tandem to GitHub Pages
-
-on:
-  push:
-    branches: [main]
-  workflow_dispatch:
-
-permissions:
-  contents: read
-
-concurrency:
-  group: pages
-  cancel-in-progress: false
-
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: npm run build
-      - uses: actions/upload-pages-artifact@v4
-        with:
-          path: dist
-
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Publish
-        id: deployment
-        uses: actions/deploy-pages@v4
-```
-
+2. Commit and push the included [Pages workflow](./.github/workflows/pages.yml) to `main`. If you already pushed it before enabling Pages, open **Actions > Publish Tandem to GitHub Pages > Run workflow**, select `main`, and run it again.
 3. Open **Actions** and wait for both `build` and `deploy` to turn green. Open **Settings > Pages > Visit site**, normally `https://YOUR-USERNAME.github.io/split-p2p/`. Keep the trailing slash.
-4. If you created the workflow on GitHub, run `git pull --ff-only origin main` locally before making further changes. Future pushes to `main` publish automatically.
+
+Future pushes to `main` publish automatically. The workflow builds the app and publishes only `dist`. No repository secrets are required.
 
 No repository name needs to be hard-coded: [Vite](./vite.config.ts) uses relative asset paths, and the [app manifest](./public/manifest.webmanifest) uses `./` for its start URL and scope.
 
